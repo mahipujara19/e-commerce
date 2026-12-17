@@ -32,6 +32,7 @@ const OrderPage = lazy(() => import('./components/OrderPage.jsx'))
 const PolicyPage = lazy(() => import('./components/PolicyPage.jsx'))
 const FaqPage = lazy(() => import('./components/FaqPage.jsx'))
 const ContactPage = lazy(() => import('./components/ContactPage.jsx'))
+const S3UploadDemo = lazy(() => import('./components/S3UploadDemo.jsx'))
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout.jsx'))
 const AdminNotFound = lazy(() => import('./components/admin/AdminNotFound.jsx'))
 
@@ -99,6 +100,7 @@ function App() {
             <Route path="/terms" element={<PolicyPage page="terms" />} />
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/s3-upload" element={<S3UploadDemo />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 

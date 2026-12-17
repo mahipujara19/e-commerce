@@ -16,6 +16,7 @@ import adminRoutes from './routes/adminRoutes.js'
 import authRoutes from './routes/authRoutes.js'
 import orderRoutes from './routes/orderRoutes.js'
 import productRoutes from './routes/productRoutes.js'
+import uploadRoutes from './routes/uploadRoutes.js'
 import supportRoutes, { clientErrorHandler, sitemap } from './routes/supportRoutes.js'
 import userRoutes from './routes/userRoutes.js'
 import { sweepStalePayments } from './services/orderService.js'
@@ -199,6 +200,7 @@ export const createApp = () => {
   app.use('/api/admin', requireDb, adminRoutes)
   app.use('/api/coupons', requireDb, couponRoutes)
   app.use('/api/currency', currencyRoutes)
+  app.use('/api/uploads', uploadRoutes)
   app.use('/api', supportRoutes)
 
   // Private pages are also marked noindex in the page itself.
