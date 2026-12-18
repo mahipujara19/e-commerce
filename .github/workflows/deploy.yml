@@ -1,0 +1,108 @@
+name: CI/CD Pipeline (Lint -> Test -> Build -> Staging -> Prod)
+
+on:
+  push:
+    branches:
+      - master
+      - feature/**
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  # STAGE 1: Quality Gate (Runs on every push & PR)
+  quality-gate:
+    name: 1. Lint, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Linter (oxlint)
+        run: npm run lint
+
+      - name: Run Automated Tests
+        run: npm test
+
+      - name: Build React Frontend (Vite)
+        run: npm run build
+
+  # STAGE 2: Staging Preview Deploy (Runs on feature/** pushes so you can check visually first)
+  deploy-staging:
+    name: 2. Deploy to Staging Preview
+    needs: quality-gate
+    if: startsWith(github.ref, 'refs/heads/feature/') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: staging
+
+    steps:
+      - name: Deploy Feature Branch to Staging (Port 5001)
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: GITHUB_REF_NAME
+          script_stop: true
+          script: |
+            set -e
+            cd ~/app-staging
+            git fetch origin
+            git checkout "${GITHUB_REF_NAME}"
+            git reset --hard "origin/${GITHUB_REF_NAME}"
+            npm ci
+            npm run build
+            cp ~/app-staging/.env ~/app-staging/backend/.env
+            pm2 restart goodthings-staging --update-env
+             curl -sf --retry 5 --retry-delay 2 --retry-all-errors http://localhost:5001/api/health > /dev/null
+
+            echo "Staging preview updated cleanly!"
+
+  # STAGE 3: Production Deploy (Runs ONLY after you check Staging and merge to master)
+  deploy-production:
+    name: 3. Deploy to Production (with Rollback)
+    needs: quality-gate
+    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: SSH Deploy & Health Check (with Auto-Rollback)
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -e
+            cd ~/app
+            PREV_COMMIT=$(git rev-parse HEAD)
+            git fetch origin master
+            git reset --hard origin/master
+            npm ci
+            npm run build
+            cp ~/app/.env ~/app/backend/.env
+            pm2 restart goodthings-api --update-env
+            sleep 5
+            HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/api/health)
+            if [ "$HTTP_STATUS" != "200" ]; then
+              echo "Health check failed ($HTTP_STATUS)! Rolling back to $PREV_COMMIT..."
+              git reset --hard "$PREV_COMMIT"
+              npm ci
+              npm run build
+              pm2 restart goodthings-api --update-env
+              exit 1
+            fi
+            echo "Production deploy verified healthy (HTTP 200)!"
