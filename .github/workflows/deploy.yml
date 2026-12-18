@@ -65,8 +65,8 @@ jobs:
             npm run build
             cp ~/app-staging/.env ~/app-staging/backend/.env
             pm2 restart goodthings-staging --update-env
-            sleep 4
-            curl -sf http://localhost:5001/api/health > /dev/null
+             curl -sf --retry 5 --retry-delay 2 --retry-all-errors http://localhost:5001/api/health > /dev/null
+
             echo "Staging preview updated cleanly!"
 
   # STAGE 3: Production Deploy (Runs ONLY after you check Staging and merge to master)
