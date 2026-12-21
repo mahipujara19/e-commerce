@@ -13,6 +13,7 @@
     "build": "vite build frontend",
     "lint": "oxlint",
     "preview": "vite preview frontend",
+    "test:e2e":"playwright test",
     "test": "node --test \"shared/**/*.test.js\" \"backend/tests/**/*.test.js\" \"frontend/src/**/*.test.js\""
   },
   "dependencies": {
@@ -45,6 +46,7 @@
     "yup": "^1.7.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
@@ -54,6 +56,7 @@
     "oxlint": "^1.88.0",
     "postcss": "^8.5.32",
     "rollup-plugin-visualizer": "^7.1.1",
+    "supertest": "^7.3.2",
     "tailwindcss": "^3.4.19",
     "vite": "^8.3.4"
   },
