@@ -61,8 +61,8 @@ jobs:
             git fetch origin
             git checkout "${GITHUB_REF_NAME}"
             git reset --hard "origin/${GITHUB_REF_NAME}"
-            npm ci
-            npm run build
+            NODE_OPTIONS="--max-old-space-size=768" npm ci
+            NODE_OPTIONS="--max-old-space-size=768" npm run build
             cp ~/app-staging/.env ~/app-staging/backend/.env
             pm2 restart goodthings-staging --update-env
              curl -sf --retry 5 --retry-delay 2 --retry-all-errors http://localhost:5001/api/health > /dev/null
@@ -91,8 +91,8 @@ jobs:
             PREV_COMMIT=$(git rev-parse HEAD)
             git fetch origin master
             git reset --hard origin/master
-            npm ci
-            npm run build
+            NODE_OPTIONS="--max-old-space-size=768" npm ci
+            NODE_OPTIONS="--max-old-space-size=768" npm run build
             cp ~/app/.env ~/app/backend/.env
             pm2 restart goodthings-api --update-env
             sleep 5
@@ -100,8 +100,8 @@ jobs:
             if [ "$HTTP_STATUS" != "200" ]; then
               echo "Health check failed ($HTTP_STATUS)! Rolling back to $PREV_COMMIT..."
               git reset --hard "$PREV_COMMIT"
-              npm ci
-              npm run build
+              NODE_OPTIONS="--max-old-space-size=768" npm ci
+              NODE_OPTIONS="--max-old-space-size=768" npm run build
               pm2 restart goodthings-api --update-env
               exit 1
             fi
