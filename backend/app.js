@@ -98,6 +98,7 @@ const serveClient = (app) => {
         'https://nominatim.openstreetmap.org',
         'https://api.stripe.com',
         'https://checkout.stripe.com',
+        'https://*.amazonaws.com',
       ],
       // Stripe's checkout and 3-D Secure frames.
       frameSrc: [
