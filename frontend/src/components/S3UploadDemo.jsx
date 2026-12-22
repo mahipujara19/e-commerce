@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { api } from '../utils/api'
 
 export default function S3UploadDemo() {
   const [file, setFile] = useState(null)
@@ -16,35 +17,17 @@ export default function S3UploadDemo() {
     setUploadedKey('')
 
     try {
-      // STEP 1: Fetch CSRF token required by your backend's security middleware
-      setStatus('1/4 Fetching CSRF security token...')
-      const csrfRes = await fetch('/api/csrf-token', { credentials: 'include' })
-      const csrfJson = await csrfRes.json()
-      const csrfToken = csrfJson?.data?.csrfToken
-
-      // STEP 2: Ask your Node.js backend for a 60-second temporary S3 Pre-Signed Upload URL
-      // (Zero AWS secret keys are ever sent to or stored in React!)
-      setStatus('2/4 Requesting temporary 60s S3 Pre-Signed Upload URL from backend...')
-      const signRes = await fetch('/api/uploads/presigned-url', {
+      // STEP 1: Ask the backend (admins only) for a 60-second pre-signed upload URL. The shared api helper adds the
+      // access token and CSRF header; no AWS secret ever reaches the browser.
+      setStatus('1/3 Requesting temporary 60s S3 Pre-Signed Upload URL from backend...')
+      const { uploadUrl, key } = await api('/uploads/presigned-url', {
         method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfToken,
-        },
-        body: JSON.stringify({
-          contentType: file.type,
-          fileSize: file.size,
-        }),
+        body: { contentType: file.type, fileSize: file.size },
       })
 
-      const signJson = await signRes.json()
-      if (!signRes.ok) throw new Error(signJson.message || 'Failed to get pre-signed URL')
-
-      const { uploadUrl, key } = signJson.data
-
-      // STEP 3: Upload the file DIRECTLY from the browser to Amazon S3 using HTTP PUT
-      setStatus('3/4 Uploading image directly to Amazon S3...')
+      // STEP 2: Upload the file DIRECTLY from the browser to Amazon S3 using HTTP PUT. Type and size are part of the
+      // signature, so they must match what was declared above.
+      setStatus('2/3 Uploading image directly to Amazon S3...')
       const s3Res = await fetch(uploadUrl, {
         method: 'PUT',
         headers: { 'Content-Type': file.type },
@@ -53,15 +36,12 @@ export default function S3UploadDemo() {
 
       if (!s3Res.ok) throw new Error(`S3 upload failed with status ${s3Res.status}`)
 
-      // STEP 4: Request a temporary 5-minute Pre-Signed View URL to display the private image
-      setStatus('4/4 Fetching temporary Pre-Signed View URL to preview from private S3...')
-      const viewRes = await fetch(`/api/uploads/view-url?key=${encodeURIComponent(key)}`, {
-        credentials: 'include',
-      })
-      const viewJson = await viewRes.json()
+      // STEP 3: Request a temporary 5-minute Pre-Signed View URL to display the private image
+      setStatus('3/3 Fetching temporary Pre-Signed View URL to preview from private S3...')
+      const { viewUrl } = await api(`/uploads/view-url?key=${encodeURIComponent(key)}`)
 
       setUploadedKey(key)
-      setPreviewUrl(viewJson?.data?.viewUrl || '')
+      setPreviewUrl(viewUrl || '')
       setStatus('Success! Image uploaded directly to S3 with zero client secrets.')
     } catch (err) {
       setStatus(`Error: ${err.message}`)

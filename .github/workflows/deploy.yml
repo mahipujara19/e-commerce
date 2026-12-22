@@ -9,6 +9,15 @@ on:
     branches:
       - master
 
+# Deploys run over SSH with their own secrets; the GITHUB_TOKEN only needs to read the code.
+permissions:
+  contents: read
+
+# One deploy per branch at a time, so two quick pushes cannot run npm ci / pm2 restart over each other.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   # STAGE 1: Quality Gate (Runs on every push & PR)
   quality-gate:
@@ -28,6 +37,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Run Linter (oxlint)
         run: npm run lint

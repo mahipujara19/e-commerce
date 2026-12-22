@@ -1,10 +1,14 @@
-# Blocks merging anything that fails lint or the production build.
+# Blocks merging anything that fails the dependency audit, lint, tests or the production build.
 name: CI
 
 on:
   push:
     branches: [main, master]
   pull_request:
+
+# The job only reads the repository; the GITHUB_TOKEN gets nothing more.
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -17,5 +21,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Fails on high or critical advisories in production dependencies.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
+      - run: npm test
       - run: npm run build

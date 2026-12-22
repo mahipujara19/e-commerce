@@ -30,7 +30,9 @@ const startedAt = Date.now()
 // latency and error-rate alerts by any log platform. Health checks are skipped to keep the noise down.
 const requestLogger = (req, res, next) => {
   const start = process.hrtime.bigint()
-  req.id = req.get('x-request-id')?.slice(0, 64) || randomUUID()
+  // A client-supplied id is only kept when it is a plain token, so it cannot inject anything into logs or headers.
+  const incoming = req.get('x-request-id')
+  req.id = incoming && /^[\w.-]{1,64}$/.test(incoming) ? incoming : randomUUID()
   res.set('X-Request-Id', req.id)
 
   res.on('finish', () => {
@@ -66,6 +68,15 @@ const inlineScriptHashes = (html) =>
   [...html.replace(/\r\n?/g, '\n').matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
     .map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`)
 
+// Pre-signed S3 URLs are virtual-hosted style: https://<bucket>.s3.<region>.amazonaws.com/<key>.
+const s3Origins = () => {
+  const bucket = process.env.AWS_S3_BUCKET
+  if (!bucket) return []
+  return [`https://${bucket}.s3.${process.env.AWS_REGION || 'ap-southeast-2'}.amazonaws.com`]
+}
+
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(self), payment=(self "https://js.stripe.com"), usb=(), interest-cohort=()'
+
 const serveClient = (app) => {
   const indexFile = `${CLIENT_DIST}/index.html`
   if (!existsSync(indexFile)) {
@@ -98,7 +109,8 @@ const serveClient = (app) => {
         'https://nominatim.openstreetmap.org',
         'https://api.stripe.com',
         'https://checkout.stripe.com',
-        'https://*.amazonaws.com',
+        // Direct browser uploads go to the configured bucket only, not to any S3 bucket on the internet.
+        ...s3Origins(),
       ],
       // Stripe's checkout and 3-D Secure frames.
       frameSrc: [
@@ -122,7 +134,7 @@ const serveClient = (app) => {
   app.use('/assets', express.static(`${CLIENT_DIST}/assets`, { immutable: true, maxAge: '1y', fallthrough: false }))
   app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }))
   app.get(/^(?!\/api\/).*/, csp, (_req, res) => {
-    res.set('Cache-Control', 'no-cache').type('html').send(html)
+    res.set({ 'Cache-Control': 'no-cache', 'Permissions-Policy': PERMISSIONS_POLICY }).type('html').send(html)
   })
 }
 
@@ -140,7 +152,10 @@ export const createApp = () => {
   app.use(
     helmet({
       contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
-      strictTransportSecurity: { maxAge: 365 * 24 * 60 * 60, includeSubDomains: true },
+      // Two years, as HSTS preload requires. "preload" itself is left to the site owner: submitting the domain
+      // to hstspreload.org is hard to undo, so it should be a deliberate choice.
+      strictTransportSecurity: { maxAge: 2 * 365 * 24 * 60 * 60, includeSubDomains: true },
+      xFrameOptions: { action: 'deny' },
     }),
   )
   // credentials lets the browser send the refresh and CSRF cookies when the frontend is on another origin.
@@ -201,11 +216,11 @@ export const createApp = () => {
   app.use('/api/admin', requireDb, adminRoutes)
   app.use('/api/coupons', requireDb, couponRoutes)
   app.use('/api/currency', currencyRoutes)
-  app.use('/api/uploads', uploadRoutes)
+  app.use('/api/uploads', requireDb, uploadRoutes)
   app.use('/api', supportRoutes)
 
   // Private pages are also marked noindex in the page itself.
-  const PRIVATE_PATHS = ['/admin', '/account', '/checkout', '/cart', '/wishlist', '/reset-password', '/verify-email']
+  const PRIVATE_PATHS = ['/admin', '/account', '/checkout', '/cart', '/wishlist', '/reset-password', '/verify-email', '/s3-upload']
   app.get('/robots.txt', (_req, res) => {
     const lines = ['User-agent: *', ...PRIVATE_PATHS.map((path) => `Disallow: ${path}`), '', `Sitemap: ${env.clientUrl}/sitemap.xml`, '']
     res.type('text/plain').set('Cache-Control', 'public, max-age=86400').send(lines.join('\n'))

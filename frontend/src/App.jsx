@@ -100,7 +100,7 @@ function App() {
             <Route path="/terms" element={<PolicyPage page="terms" />} />
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/contact" element={<ContactPage />} />
-            <Route path="/s3-upload" element={<S3UploadDemo />} />
+            <Route path="/s3-upload" element={<RequireAuth roles={['admin']}><S3UploadDemo /></RequireAuth>} />
             <Route path="*" element={<NotFound />} />
           </Route>
 
