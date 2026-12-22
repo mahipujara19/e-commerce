@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import PageLoader from './components/PageLoader.jsx'
 import RequireAuth from './components/RequireAuth.jsx'
@@ -32,7 +32,6 @@ const OrderPage = lazy(() => import('./components/OrderPage.jsx'))
 const PolicyPage = lazy(() => import('./components/PolicyPage.jsx'))
 const FaqPage = lazy(() => import('./components/FaqPage.jsx'))
 const ContactPage = lazy(() => import('./components/ContactPage.jsx'))
-const S3UploadDemo = lazy(() => import('./components/S3UploadDemo.jsx'))
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout.jsx'))
 const AdminNotFound = lazy(() => import('./components/admin/AdminNotFound.jsx'))
 
@@ -100,9 +99,12 @@ function App() {
             <Route path="/terms" element={<PolicyPage page="terms" />} />
             <Route path="/faq" element={<FaqPage />} />
             <Route path="/contact" element={<ContactPage />} />
-            <Route path="/s3-upload" element={<S3UploadDemo />} />
             <Route path="*" element={<NotFound />} />
           </Route>
+
+          {/* The upload tool lives in the admin area (admins only); the old address still works. Outside the storefront
+              layout, which would otherwise send admins to the dashboard before this redirect runs. */}
+          <Route path="/s3-upload" element={<Navigate to="/admin/uploads" replace />} />
 
           {/* Admin: its own shell with no storefront chrome; screens and their roles come from adminSections.js */}
           <Route path="/admin" element={<RequireAuth roles={STAFF_ROLES} fallback={adminFallback}><AdminLayout /></RequireAuth>}>

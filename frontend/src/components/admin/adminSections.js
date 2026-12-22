@@ -7,6 +7,7 @@ import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined'
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined'
 import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined'
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
+import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined'
 import { orderNumber } from '../../utils/format'
 import { STAFF_ROLES } from '../../utils/roles'
 
@@ -59,6 +60,13 @@ export const ADMIN_SECTIONS = [
     icon: LocalOfferOutlinedIcon,
     roles: ADMIN_ONLY,
     component: lazy(() => import('./AdminCoupons.jsx')),
+  },
+  {
+    path: 'uploads',
+    label: 'Image uploads',
+    icon: CloudUploadOutlinedIcon,
+    roles: ADMIN_ONLY,
+    component: lazy(() => import('../S3UploadDemo.jsx')),
   },
   {
     path: 'activity',

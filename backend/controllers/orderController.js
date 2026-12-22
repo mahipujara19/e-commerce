@@ -33,10 +33,11 @@ const withPayment = (order) => {
   return json
 }
 
-const loadOwnOrder = async (req) => {
+// Staff may read any order; with ownerOnly, only the customer who placed it may act on it (pay, confirm, cancel).
+const loadOwnOrder = async (req, { ownerOnly = false } = {}) => {
   const order = await Order.findById(req.params.id)
   if (!order) throw new ApiError(404, 'Order not found')
-  if (!order.user.equals(req.user._id) && !STAFF_ROLES.includes(req.user.role)) {
+  if (!order.user.equals(req.user._id) && (ownerOnly || !STAFF_ROLES.includes(req.user.role))) {
     // 404 rather than 403, so order ids cannot be probed.
     throw new ApiError(404, 'Order not found')
   }
@@ -138,7 +139,7 @@ export const getOrder = async (req, res, next) => {
 
 export const payOrder = async (req, res, next) => {
   try {
-    const order = await loadOwnOrder(req)
+    const order = await loadOwnOrder(req, { ownerOnly: true })
     const payment = await resumePayment(order)
     sendSuccess(res, { message: 'Payment ready', data: { payment, paymentUrl: payment.provider === 'stripe' ? payment.url ?? null : null } })
   } catch (error) {
@@ -149,7 +150,7 @@ export const payOrder = async (req, res, next) => {
 // Called by the browser after the Razorpay popup succeeds; the server checks the signature and the payment itself.
 export const verifyRazorpay = async (req, res, next) => {
   try {
-    const order = await loadOwnOrder(req)
+    const order = await loadOwnOrder(req, { ownerOnly: true })
     const { razorpayOrderId, razorpayPaymentId, signature } = matchedData(req, { locations: ['body'] })
     const paid = await confirmRazorpayPayment(order, { razorpayOrderId, razorpayPaymentId, signature })
     sendSuccess(res, { message: 'Payment confirmed', data: withPayment(paid) })
@@ -161,8 +162,7 @@ export const verifyRazorpay = async (req, res, next) => {
 // Customers may cancel until the order is being prepared. A card payment is refunded automatically.
 export const cancelOwnOrder = async (req, res, next) => {
   try {
-    const order = await loadOwnOrder(req)
-    if (!order.user.equals(req.user._id)) throw new ApiError(404, 'Order not found')
+    const order = await loadOwnOrder(req, { ownerOnly: true })
     if (order.status !== 'pending') {
       throw new ApiError(400, 'This order is already being prepared and can no longer be cancelled online. Please contact us.')
     }
